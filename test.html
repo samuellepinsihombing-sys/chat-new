@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0b141a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>X RPL Group Chat</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg: #0b141a;
+            --panel: #111b21;
+            --sent: #005c4b;
+            --received: #202c33;
+            --accent: #00a884;
+            --text: #e9edef;
+            --text-sec: #8696a0;
+            --border: #2a3942;
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        
+        body { 
+            font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); 
+            height: 100dvh; overflow: hidden; overscroll-behavior: none;
+        }
+
+        /* LOGIN SCREEN */
+        #login-screen {
+            position: fixed; inset: 0; background: var(--bg); z-index: 100;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem;
+            padding: 20px;
+        }
+        #login-screen h1 { font-size: 1.8rem; color: var(--accent); margin-bottom: 0.5rem; text-align: center; }
+        #login-screen p { color: var(--text-sec); margin-bottom: 1rem; text-align: center; font-size: 0.9rem; }
+        #login-screen input {
+            padding: 14px 20px; border-radius: 12px; border: 1px solid var(--border);
+            background: var(--panel); color: var(--text); font-size: 1rem; width: 100%; max-width: 320px; outline: none;
+        }
+        #login-screen input:focus { border-color: var(--accent); }
+        #login-screen button {
+            padding: 14px 40px; border-radius: 12px; border: none; background: var(--accent);
+            color: #fff; font-weight: 600; font-size: 1rem; cursor: pointer; width: 100%; max-width: 320px;
+            touch-action: manipulation;
+        }
+        .login-error { color: #ef4444; font-size: 0.85rem; min-height: 20px; text-align: center; }
+
+        /* CHAT APP */
+        #chat-app { 
+            display: none; height: 100dvh; flex-direction: column; 
+            max-width: 900px; margin: 0 auto; 
+        }
+        #chat-app.active { display: flex; }
+
+        /* HEADER */
+        .chat-header {
+            padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+            display: flex; align-items: center; gap: 12px; flex-shrink: 0;
+            padding-top: max(12px, env(safe-area-inset-top));
+        }
+        .group-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1rem; flex-shrink: 0; }
+        .header-info h2 { font-size: 0.95rem; font-weight: 600; }
+        .header-info p { font-size: 0.7rem; color: var(--text-sec); }
+
+        /* MESSAGES AREA */
+        .messages-area { 
+            flex: 1; overflow-y: auto; overflow-x: hidden; padding: 16px; 
+            display: flex; flex-direction: column; gap: 4px; background: var(--bg);
+            -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain;
+        }
+        
+        .msg { max-width: 82%; padding: 8px 12px; border-radius: 10px; font-size: 0.88rem; line-height: 1.45; position: relative; word-wrap: break-word; animation: fadeIn 0.2s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .msg.sent { align-self: flex-end; background: var(--sent); border-top-right-radius: 3px; }
+        .msg.received { align-self: flex-start; background: var(--received); border-top-left-radius: 3px; }
+        
+        .msg-sender { font-size: 0.7rem; font-weight: 600; color: var(--accent); margin-bottom: 3px; }
+        .msg-time { font-size: 0.6rem; color: var(--text-sec); text-align: right; margin-top: 4px; float: right; margin-left: 8px; padding-top: 4px; }
+        
+        .msg img { max-width: 100%; border-radius: 8px; margin-top: 4px; display: block; cursor: pointer; }
+        .msg video { max-width: 100%; border-radius: 8px; margin-top: 4px; display: block; }
+        .msg-file { display: flex; align-items: center; gap: 10px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px; margin-top: 4px; text-decoration: none; color: var(--text); }
+        .msg-file i { font-size: 1.4rem; color: var(--accent); flex-shrink: 0; }
+        .msg-file-info { overflow: hidden; }
+        .msg-file-info span { display: block; font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .msg-file-info small { font-size: 0.65rem; color: var(--text-sec); }
+
+        /* INPUT AREA - MOBILE OPTIMIZED */
+        .input-area {
+            padding: 8px 10px; padding-bottom: calc(8px + var(--safe-bottom));
+            background: var(--panel); border-top: 1px solid var(--border);
+            display: flex; align-items: flex-end; gap: 8px; flex-shrink: 0;
+        }
+        .file-btn {
+            width: 44px; height: 44px; border-radius: 50%; border: none; background: transparent;
+            color: var(--text-sec); font-size: 1.3rem; cursor: pointer; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center;
+            touch-action: manipulation; transition: color 0.2s;
+        }
+        .file-btn:active { color: var(--accent); background: rgba(255,255,255,0.05); }
+        
+        .msg-input {
+            flex: 1; padding: 12px 16px; border-radius: 22px; border: 1px solid var(--border);
+            background: var(--bg); color: var(--text); font-size: 0.9rem; outline: none; resize: none;
+            max-height: 100px; min-height: 44px; font-family: inherit; line-height: 1.4;
+            touch-action: manipulation;
+        }
+        .msg-input:focus { border-color: var(--accent); }
+        
+        .send-btn {
+            width: 44px; height: 44px; border-radius: 50%; border: none; background: var(--accent);
+            color: #fff; font-size: 1.1rem; cursor: pointer; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center;
+            touch-action: manipulation; transition: opacity 0.2s;
+        }
+        .send-btn:active { opacity: 0.8; }
+
+        #file-input { display: none; }
+
+        /* Image Preview Modal */
+        #img-modal {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 200;
+            display: none; align-items: center; justify-content: center; padding: 20px;
+        }
+        #img-modal.active { display: flex; }
+        #img-modal img { max-width: 100%; max-height: 90vh; border-radius: 4px; }
+        #img-modal-close {
+            position: absolute; top: max(16px, env(safe-area-inset-top)); right: 16px;
+            width: 40px; height: 40px; border-radius: 50%; border: none;
+            background: rgba(255,255,255,0.15); color: #fff; font-size: 1.2rem;
+            display: flex; align-items: center; justify-content: center; cursor: pointer;
+        }
+
+        /* Scrollbar hide on mobile */
+        .messages-area::-webkit-scrollbar { display: none; }
+        .messages-area { scrollbar-width: none; }
+
+        /* Compress indicator */
+        .compressing { opacity: 0.6; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+    <!-- LOGIN -->
+    <div id="login-screen">
+        <h1><i class="fas fa-comments"></i> X RPL Chat</h1>
+        <p>Masukkan kode grup & nama kamu</p>
+        <input type="password" id="code-input" placeholder="Kode Grup" maxlength="10" inputmode="numeric">
+        <input type="text" id="name-input" placeholder="Nama Kamu" maxlength="20" autocomplete="off">
+        <button onclick="joinChat()">MASUK GRUP</button>
+        <div class="login-error" id="login-error"></div>
+    </div>
+
+    <!-- CHAT APP -->
+    <div id="chat-app">
+        <div class="chat-header">
+            <div class="group-avatar">RPL</div>
+            <div class="header-info">
+                <h2>Kelas X RPL</h2>
+                <p>Group Chat • Local Realtime</p>
+            </div>
+        </div>
+
+        <div class="messages-area" id="messages-area"></div>
+
+        <div class="input-area">
+            <button class="file-btn" onclick="document.getElementById('file-input').click()" title="Kirim Foto/File">
+                <i class="fas fa-plus-circle"></i>
+            </button>
+            <input type="file" id="file-input" accept="image/*,video/*,.pdf,.doc,.docx,.txt,.zip,.rar,.ppt,.pptx,.xls,.xlsx" onchange="handleFileSelect(event)">
+            <textarea class="msg-input" id="msg-input" placeholder="Ketik pesan..." rows="1"></textarea>
+            <button class="send-btn" id="send-btn" onclick="sendMessage()">
+                <i class="fas fa-paper-plane"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- IMAGE PREVIEW MODAL -->
+    <div id="img-modal" onclick="closeImgModal()">
+        <button id="img-modal-close"><i class="fas fa-times"></i></button>
+        <img id="img-modal-img" src="" alt="Preview">
+    </div>
+
+<script>
+    // ==========================================
+    // CONFIG & STATE
+    // ==========================================
+    const CORRECT_CODE = "1234";
+    const STORAGE_KEY = "xrpl_chat_messages";
+    const MAX_FILE_SIZE = 4 * 1024 * 1024; // 4MB
+    const IMG_COMPRESS_MAX = 800; // px
+    const IMG_QUALITY = 0.7;
+    
+    let currentUser = "";
+    let channel = null;
+    let isCompressing = false;
+
+    try { channel = new BroadcastChannel("xrpl_chat_channel"); } catch(e) {}
+
+    // ==========================================
+    // LOGIN
+    // ==========================================
+    function joinChat() {
+        const code = document.getElementById("code-input").value.trim();
+        const name = document.getElementById("name-input").value.trim();
+        const errEl = document.getElementById("login-error");
+
+        if (code !== CORRECT_CODE) { errEl.textContent = "❌ Kode grup salah!"; return; }
+        if (!name) { errEl.textContent = "❌ Nama wajib diisi!"; return; }
+
+        currentUser = name;
+        document.getElementById("login-screen").style.display = "none";
+        document.getElementById("chat-app").classList.add("active");
+        
+        loadMessages();
+        setupRealtime();
+        scrollToBottom();
+    }
+
+    document.getElementById("code-input").addEventListener("keypress", e => { if(e.key==="Enter") document.getElementById("name-input").focus(); });
+    document.getElementById("name-input").addEventListener("keypress", e => { if(e.key==="Enter") joinChat(); });
+
+    // ==========================================
+    // IMAGE COMPRESSION (Key for Android!)
+    // ==========================================
+    function compressImage(file) {
+        return new Promise((resolve) => {
+            const canvas = document.createElement("canvas");
+            const ctx = canvas.getContext("2d");
+            const img = new Image();
+            
+            img.onload = () => {
+                let w = img.width, h = img.height;
+                if (w > h && w > IMG_COMPRESS_MAX) { h = Math.round(h * IMG_COMPRESS_MAX / w); w = IMG_COMPRESS_MAX; }
+                else if (h > IMG_COMPRESS_MAX) { w = Math.round(w * IMG_COMPRESS_MAX / h); h = IMG_COMPRESS_MAX; }
+                
+                canvas.width = w; canvas.height = h;
+                ctx.drawImage(img, 0, 0, w, h);
+                resolve(canvas.toDataURL("image/jpeg", IMG_QUALITY));
+            };
+            img.onerror = () => resolve(null);
+            img.src = URL.createObjectURL(file);
+        });
+    }
+
+    // ==========================================
+    // FILE HANDLING WITH COMPRESSION
+    // ==========================================
+    async function handleFileSelect(event) {
+        const file = event.target.files[0];
+        if (!file || isCompressing) return;
+
+        const isImage = file.type.startsWith("image/");
+        const isVideo = file.type.startsWith("video/");
+
+        if (isImage) {
+            // Compress image automatically for Android camera photos
+            isCompressing = true;
+            const sendBtn = document.getElementById("send-btn");
+            sendBtn.classList.add("compressing");
+            
+            const compressed = await compressImage(file);
+            
+            isCompressing = false;
+            sendBtn.classList.remove("compressing");
+            
+            if (compressed) {
+                sendMessage(compressed, "image", file.name);
+            } else {
+                alert("⚠️ Gagal memproses gambar.");
+            }
+        } else if (isVideo) {
+            if (file.size > MAX_FILE_SIZE) {
+                alert(`⚠️ Video terlalu besar (${(file.size/1024/1024).toFixed(1)}MB). Maksimal ${MAX_FILE_SIZE/1024/1024}MB.`);
+            } else {
+                const reader = new FileReader();
+                reader.onload = (e) => sendMessage(e.target.result, "video", file.name);
+                reader.readAsDataURL(file);
+            }
+        } else {
+            // Other files
+            if (file.size > MAX_FILE_SIZE) {
+                alert(`⚠️ File terlalu besar (${(file.size/1024/1024).toFixed(1)}MB). Maksimal ${MAX_FILE_SIZE/1024/1024}MB.`);
+            } else {
+                const reader = new FileReader();
+                reader.onload = (e) => sendMessage(e.target.result, "file", file.name);
+                reader.readAsDataURL(file);
+            }
+        }
+        
+        event.target.value = "";
+    }
+
+    // ==========================================
+    // MESSAGE CORE
+    // ==========================================
+    function getMessages() {
+        try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch { return []; }
+    }
+
+    function saveMessages(msgs) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(msgs)); } 
+        catch(e) { 
+            // Auto cleanup old messages if storage full
+            const cleaned = msgs.slice(-30);
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cleaned)); }
+            catch { alert("⚠️ Penyimpanan penuh! Pesan lama telah dibersihkan otomatis."); }
+        }
+    }
+
+    function sendMessage(fileData = null, fileType = null, fileName = null) {
+        const input = document.getElementById("msg-input");
+        const text = input.value.trim();
+        if (!text && !fileData) return;
+
+        const msg = {
+            id: Date.now(),
+            sender: currentUser,
+            text, time: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
+            file: fileData, fileType, fileName
+        };
+
+        const msgs = getMessages();
+        msgs.push(msg);
+        saveMessages(msgs);
+
+        input.value = ""; input.style.height = "auto";
+        renderMessages(); scrollToBottom();
+        if (channel) channel.postMessage({ type: "new_message" });
+    }
+
+    // ==========================================
+    // RENDER
+    // ==========================================
+    function renderMessages() {
+        const area = document.getElementById("messages-area");
+        const msgs = getMessages();
+        
+        area.innerHTML = msgs.map(m => {
+            const isMe = m.sender === currentUser;
+            const cls = isMe ? "sent" : "received";
+            const senderHtml = !isMe ? `<div class="msg-sender">${esc(m.sender)}</div>` : "";
+            
+            let content = "";
+            if (m.file) {
+                if (m.fileType === "image") {
+                    content = `<img src="${m.file}" alt="Foto" loading="lazy" onclick="openImgModal(this.src)">`;
+                } else if (m.fileType === "video") {
+                    content = `<video src="${m.file}" controls preload="metadata" playsinline></video>`;
+                } else {
+                    content = `<a class="msg-file" href="${m.file}" download="${esc(m.fileName)}">
+                        <i class="fas fa-file-alt"></i>
+                        <div class="msg-file-info"><span>${esc(m.fileName)}</span><small>Tap untuk download</small></div>
+                    </a>`;
+                }
+            }
+            if (m.text) content += `<div>${esc(m.text)}</div>`;
+
+            return `<div class="msg ${cls}">${senderHtml}${content}<div class="msg-time">${m.time}</div></div>`;
+        }).join("");
+    }
+
+    function scrollToBottom() {
+        const area = document.getElementById("messages-area");
+        requestAnimationFrame(() => area.scrollTop = area.scrollHeight);
+    }
+
+    function esc(s) { return s ? s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;") : ""; }
+
+    // ==========================================
+    // IMAGE MODAL
+    // ==========================================
+    function openImgModal(src) {
+        document.getElementById("img-modal-img").src = src;
+        document.getElementById("img-modal").classList.add("active");
+    }
+    function closeImgModal() {
+        document.getElementById("img-modal").classList.remove("active");
+    }
+
+    // ==========================================
+    // REALTIME & INPUT
+    // ==========================================
+    function setupRealtime() {
+        if (channel) channel.onmessage = (e) => { if(e.data.type==="new_message") { renderMessages(); scrollToBottom(); } };
+        window.addEventListener("storage", (e) => { if(e.key===STORAGE_KEY) { renderMessages(); scrollToBottom(); } });
+    }
+
+    const msgInput = document.getElementById("msg-input");
+    msgInput.addEventListener("input", function() {
+        this.style.height = "auto";
+        this.style.height = Math.min(this.scrollHeight, 100) + "px";
+    });
+    msgInput.addEventListener("keydown", function(e) {
+        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+    });
+
+    // Prevent zoom on double tap
+    document.addEventListener("dblclick", e => e.preventDefault());
+
+    function loadMessages() { renderMessages(); }
+</script>
+</body>
+</html>
